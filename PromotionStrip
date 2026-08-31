@@ -1,0 +1,78 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play, Sparkles } from "lucide-react";
+import { trpc } from "@/lib/trpc";
+import { getAutomaticProductPromotions, getNextPromotionIndex, getPromotionDelayMs, isVideoPromotion, shouldAutoAdvancePromotion, sortVisiblePromotions, type AutomaticProductPromotion, type ProductPromotionCandidate } from "@/lib/promotionStrip";
+
+type ManualPromotionItem = {
+  id: number;
+  mediaType: "image" | "video";
+  mediaUrl: string;
+  title: string | null;
+  subtitle: string | null;
+  buttonLabel: string | null;
+  buttonUrl: string | null;
+  durationSeconds: number;
+  displayOrder: number;
+  isVisible: boolean;
+  source: "manual";
+};
+
+type PromotionItem = ManualPromotionItem | AutomaticProductPromotion;
+
+export default function PromotionStrip() {
+  const productInput = useMemo(() => ({}), []);
+  const { data: promotions = [] } = trpc.catalog.promotions.useQuery();
+  const { data: products = [] } = trpc.catalog.products.useQuery(productInput);
+  const visiblePromotions: PromotionItem[] = useMemo<PromotionItem[]>(() => {
+    const manualPromotions = (promotions as Omit<ManualPromotionItem, "source">[]).map(item => ({ ...item, source: "manual" as const }));
+    const productCandidates = (products as Array<{ product: Omit<ProductPromotionCandidate, "categoryName">; categoryName: string | null }>).map(({ product, categoryName }) => ({ ...product, categoryName }));
+    return sortVisiblePromotions([...manualPromotions, ...getAutomaticProductPromotions(productCandidates, 6)]) as PromotionItem[];
+  }, [promotions, products]);
+  const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [paused, setPaused] = useState<boolean>(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const active = visiblePromotions[activeIndex] ?? visiblePromotions[0];
+
+  useEffect(() => {
+    if (activeIndex >= visiblePromotions.length && visiblePromotions.length > 0) setActiveIndex(0);
+  }, [activeIndex, visiblePromotions.length]);
+
+  useEffect(() => {
+    if (!shouldAutoAdvancePromotion(active, paused, visiblePromotions.length)) return;
+    const timeout = window.setTimeout(() => setActiveIndex((current: number) => getNextPromotionIndex(current, visiblePromotions.length)), getPromotionDelayMs(active));
+    return () => window.clearTimeout(timeout);
+  }, [active, paused, visiblePromotions.length]);
+
+  useEffect(() => {
+    if (!isVideoPromotion(active) || paused) {
+      videoRef.current?.pause();
+      return;
+    }
+    void videoRef.current?.play().catch(() => undefined);
+  }, [active, paused]);
+
+  if (!active) return null;
+
+  const move = (direction: 1 | -1) => {
+    if (visiblePromotions.length < 2) return;
+    setActiveIndex((current: number) => getNextPromotionIndex(current, visiblePromotions.length, direction));
+  };
+  const togglePaused = () => setPaused((value: boolean) => !value);
+  const isProductPromotion = active.source === "product";
+  const isExternal = active.buttonUrl?.startsWith("http") === true;
+
+  return <section className={`promotion-strip ${isProductPromotion ? "promotion-strip--product" : ""}`} data-promotion-source={active.source} aria-label="العروض الحالية">
+    <div className="promotion-strip__media" key={active.id}>
+      {active.mediaType === "video" ? <video ref={videoRef} src={active.mediaUrl} muted playsInline preload="metadata" onEnded={() => move(1)} aria-label={active.title || "فيديو العرض"} /> : <img src={active.mediaUrl} alt={active.title || "عرض من راجح شال"} />}
+    </div>
+    <div className="promotion-strip__shade" />
+    <div className="container-store promotion-strip__content">
+      <span className="promotion-strip__eyebrow"><Sparkles size={14} /> {isProductPromotion ? active.promotionTag === "مخفض" ? "منتج مخفض تلقائياً" : "وصل حديثاً" : "عروض راجح شال"}</span>
+      {active.title && <h2>{active.title}</h2>}
+      {active.subtitle && <p>{active.subtitle}</p>}
+      {active.buttonLabel && active.buttonUrl && <a className="promotion-strip__button" href={active.buttonUrl} target={isExternal ? "_blank" : undefined} rel={isExternal ? "noreferrer" : undefined}>{active.buttonLabel} <ArrowLeft size={16} /></a>}
+    </div>
+    <div className="promotion-strip__controls"><button type="button" aria-label="العرض السابق" onClick={() => move(-1)} disabled={visiblePromotions.length < 2}><ChevronRight size={20} /></button><button type="button" aria-label={paused ? "تشغيل العرض" : "إيقاف العرض"} onClick={togglePaused}>{paused ? <Play size={16} /> : <Pause size={16} />}</button><button type="button" aria-label="العرض التالي" onClick={() => move(1)} disabled={visiblePromotions.length < 2}><ChevronLeft size={20} /></button></div>
+    {visiblePromotions.length > 1 && <div className="promotion-strip__dots" aria-label="اختيار العرض">{visiblePromotions.map((item: PromotionItem, index: number) => <button key={`${item.source}-${item.id}`} type="button" data-active={index === activeIndex} aria-label={`${item.source === "product" ? item.promotionTag : "العرض"} ${index + 1}`} onClick={() => setActiveIndex(index)} />)}</div>}
+  </section>;
+}

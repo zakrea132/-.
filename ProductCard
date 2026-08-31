@@ -1,0 +1,71 @@
+import { BadgeCheck, CircleAlert, MessageCircle, Percent, Sparkles, Tag } from "lucide-react";
+import { useLocation } from "wouter";
+import Reveal from "@/components/Reveal";
+import { getDiscountLabel, getDiscountPercent } from "@/lib/discounts";
+
+type ProductCardProps = {
+  item: {
+    product: {
+      id: number;
+      name: string;
+      description: string | null;
+      price: number;
+      compareAtPrice?: number | null;
+      discountLabel?: string | null;
+      imageUrl: string | null;
+      badge: "new" | "popular" | "available" | "soldout";
+      isAvailable: boolean;
+    };
+    categoryName: string | null;
+  };
+  revealDelay?: number;
+};
+
+const badgeLabels = {
+  new: "جديد",
+  popular: "الأكثر طلباً",
+  available: "متوفر",
+  soldout: "نفد",
+};
+
+export default function ProductCard({ item, revealDelay = 0 }: ProductCardProps) {
+  const [, setLocation] = useLocation();
+  const { product, categoryName } = item;
+  const isSoldOut = !product.isAvailable || product.badge === "soldout";
+  const productCode = `#${String(product.id).padStart(4, "0")}`;
+  const discountPercent = getDiscountPercent(product);
+  const discountLabel = getDiscountLabel(product);
+
+  return (
+    <Reveal delay={revealDelay} className="product-card-reveal">
+      <article className={`product-card ${isSoldOut ? "product-card--soldout" : ""}`}>
+        <button className="product-card__image" onClick={() => setLocation(`/product/${product.id}`)} aria-label={`عرض ${product.name}`}>
+          {product.imageUrl ? (
+            <img src={product.imageUrl} alt={product.name} loading="lazy" />
+          ) : (
+            <span className="product-placeholder"><Sparkles size={30} /><span>راجح شال</span></span>
+          )}
+          <span className="product-card__image-glow" aria-hidden="true" />
+          <span className={`status-badge status-badge--${product.badge}`}>
+            {product.badge === "new" ? <Sparkles size={13} /> : product.badge === "soldout" ? <CircleAlert size={13} /> : <BadgeCheck size={13} />}
+            {badgeLabels[product.badge]}
+          </span>
+          <span className="product-card__code"><Tag size={12} /> {productCode}</span>
+          {discountPercent && discountLabel && <span className="product-card__discount"><Percent size={12} /> {discountLabel}</span>}
+        </button>
+        <div className="product-card__content">
+          <div className="product-card__meta"><span className="eyebrow">{categoryName || "تشكيلة راجح شال"}</span><span className="product-card__code-inline">{productCode}</span></div>
+          <button className="product-card__name" onClick={() => setLocation(`/product/${product.id}`)}>{product.name}</button>
+          <p>{product.description || "تفاصيل أنيقة مختارة بعناية."}</p>
+          <div className="product-card__foot">
+            <div className="product-card__prices">
+              {discountPercent && product.compareAtPrice && <span className="product-card__was">{product.compareAtPrice.toLocaleString("ar-YE")} <small>ريال</small></span>}
+              <strong>{product.price.toLocaleString("ar-YE")} <small>ريال يمني</small></strong>
+            </div>
+            <button onClick={() => setLocation(`/product/${product.id}`)} className="round-action" aria-label={`طلب ${product.name} عبر واتساب`}><MessageCircle size={18} /></button>
+          </div>
+        </div>
+      </article>
+    </Reveal>
+  );
+}

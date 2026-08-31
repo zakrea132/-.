@@ -1,0 +1,27 @@
+import { Volume2, VolumeX } from "lucide-react";
+import { useEffect, useState } from "react";
+import { getSoundEnabled, playInteractionSound, setSoundEnabled } from "@/lib/interactionSound";
+
+export default function SoundToggle() {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    setEnabled(getSoundEnabled());
+    const sync = (event: Event) => setEnabled(Boolean((event as CustomEvent<boolean>).detail));
+    window.addEventListener("rajih-shal-sound-change", sync);
+    return () => window.removeEventListener("rajih-shal-sound-change", sync);
+  }, []);
+
+  const toggle = () => {
+    const next = setSoundEnabled(!enabled);
+    setEnabled(next);
+    if (next) playInteractionSound("confirm");
+  };
+
+  return (
+    <button type="button" className="sound-toggle" onClick={toggle} aria-pressed={enabled} aria-label={enabled ? "إيقاف المؤثرات الصوتية" : "تشغيل المؤثرات الصوتية"} title={enabled ? "إيقاف المؤثرات الصوتية" : "تشغيل المؤثرات الصوتية"}>
+      {enabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+      <span>{enabled ? "الصوت مفعّل" : "الصوت اختياري"}</span>
+    </button>
+  );
+}

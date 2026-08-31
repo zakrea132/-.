@@ -1,0 +1,64 @@
+import { ArrowLeft, Percent, Sparkles } from "lucide-react";
+import { useLocation } from "wouter";
+import Reveal from "@/components/Reveal";
+import { getDiscountLabel, getDiscountPercent, getDiscountedProducts } from "@/lib/discounts";
+
+type DiscountItem = {
+  product: {
+    id: number;
+    name: string;
+    price: number;
+    compareAtPrice?: number | null;
+    discountLabel?: string | null;
+    imageUrl: string | null;
+    isAvailable: boolean;
+  };
+};
+
+type DiscountRailProps = {
+  items: DiscountItem[];
+};
+
+export default function DiscountRail({ items }: DiscountRailProps) {
+  const [, setLocation] = useLocation();
+  const discountedIds = new Set(getDiscountedProducts(items.map(item => item.product)).map(product => product.id));
+  const discountedItems = items.filter(item => discountedIds.has(item.product.id)).slice(0, 8);
+
+  if (!discountedItems.length) return null;
+
+  return (
+    <Reveal className="discount-rail-reveal">
+      <section className="discount-rail" aria-labelledby="discount-rail-title">
+        <div className="discount-rail__heading">
+          <div>
+            <span className="eyebrow"><Percent size={14} /> عروض وخصومات</span>
+            <h3 id="discount-rail-title">فرصتك لاختيار الأجمل بسعر أفضل</h3>
+          </div>
+          <span className="discount-rail__hint">العروض الحالية فقط</span>
+        </div>
+        <div className="discount-rail__track">
+          {discountedItems.map(({ product }, index) => {
+            const discountPercent = getDiscountPercent(product);
+            const label = getDiscountLabel(product);
+            return (
+              <button key={product.id} className="discount-item" style={{ "--discount-index": index } as React.CSSProperties} onClick={() => setLocation(`/product/${product.id}`)} aria-label={`عرض ${product.name}`}>
+                <span className="discount-item__image">
+                  {product.imageUrl ? <img src={product.imageUrl} alt={product.name} loading="lazy" /> : <span className="product-placeholder"><Sparkles size={22} /><span>راجح شال</span></span>}
+                  {label && <span className="discount-item__badge"><Percent size={11} /> {label}</span>}
+                </span>
+                <span className="discount-item__body">
+                  <strong>{product.name}</strong>
+                  <span className="discount-item__prices">
+                    {product.compareAtPrice && discountPercent && <del>{product.compareAtPrice.toLocaleString("ar-YE")} ريال</del>}
+                    <b>{product.price.toLocaleString("ar-YE")} ريال</b>
+                  </span>
+                  <span className="discount-item__link">شاهد العرض <ArrowLeft size={14} /></span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </Reveal>
+  );
+}

@@ -1,0 +1,41 @@
+import { Minus, Plus, Send } from "lucide-react";
+import { useMemo, useState } from "react";
+import { playInteractionSound } from "@/lib/interactionSound";
+import { productOrderMessage, whatsappLink } from "@/lib/whatsapp";
+
+type SmartOrderPanelProps = {
+  number: string;
+  name: string;
+  price: number;
+  originalPrice?: number | null;
+  discountLabel?: string;
+  productUrl?: string;
+  selectedImage?: { url: string; position: number; total: number };
+  disabled?: boolean;
+};
+
+export default function SmartOrderPanel({ number, name, price, originalPrice, discountLabel, productUrl, selectedImage, disabled = false }: SmartOrderPanelProps) {
+  const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState("");
+  const total = price * quantity;
+  const message = useMemo(() => productOrderMessage(name, price, selectedImage, { quantity, note, productUrl, originalPrice, discountLabel }), [discountLabel, name, note, originalPrice, price, productUrl, quantity, selectedImage]);
+  const href = whatsappLink(number, message);
+
+  const changeQuantity = (next: number) => {
+    const safeValue = Math.max(1, Math.min(99, Math.floor(next)));
+    setQuantity(safeValue);
+    playInteractionSound("soft");
+  };
+
+  return (
+    <div className="smart-order-panel">
+      <div className="smart-order-panel__heading"><div><span className="eyebrow">طلب مخصص</span><strong>أرسل التفاصيل مباشرة عبر واتساب</strong></div><span className="smart-order-panel__total">{total.toLocaleString("ar-YE")} <small>ريال</small></span></div>
+      <div className="smart-order-panel__controls">
+        <div className="quantity-control" aria-label="كمية المنتج"><span>الكمية</span><div className="quantity-control__actions"><button type="button" onClick={() => changeQuantity(quantity - 1)} disabled={disabled || quantity <= 1} aria-label="تقليل الكمية"><Minus size={15} /></button><output aria-live="polite">{quantity.toLocaleString("ar-YE")}</output><button type="button" onClick={() => changeQuantity(quantity + 1)} disabled={disabled || quantity >= 99} aria-label="زيادة الكمية"><Plus size={15} /></button></div></div>
+        <label className="smart-order-note"><span>ملاحظة اختيارية</span><textarea value={note} onChange={event => setNote(event.target.value.slice(0, 240))} placeholder="مثلاً: أريد معرفة اللون أو طريقة الاستلام" maxLength={240} disabled={disabled} /></label>
+      </div>
+      <a className={`button-brand smart-order-button${disabled ? " smart-order-button--disabled" : ""}`} target="_blank" rel="noreferrer" href={disabled ? undefined : href} aria-disabled={disabled} onClick={event => { if (disabled) { event.preventDefault(); return; } playInteractionSound("confirm"); }}><Send size={18} /> {disabled ? "اسأل عن بديل عبر واتساب" : "أرسل الطلب الآن"}</a>
+      <span className="smart-order-panel__hint">سيتم تضمين الكمية والملاحظة ورابط المنتج والصورة التي تشاهدها الآن.</span>
+    </div>
+  );
+}

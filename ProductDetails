@@ -1,0 +1,45 @@
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, CircleAlert, Percent, Sparkles } from "lucide-react";
+import { useRoute } from "wouter";
+import ProductCard from "@/components/ProductCard";
+import SmartOrderPanel from "@/components/SmartOrderPanel";
+import SoundToggle from "@/components/SoundToggle";
+import WhatsAppButton from "@/components/WhatsAppButton";
+import { trpc } from "@/lib/trpc";
+import { resolveProductGallery } from "@/lib/productGallery";
+import { playInteractionSound } from "@/lib/interactionSound";
+import { getDiscountLabel, getDiscountPercent } from "@/lib/discounts";
+
+export default function ProductDetails() {
+  const [, params] = useRoute("/product/:id");
+  const id = Number(params?.id);
+  const { data: settings } = trpc.catalog.settings.useQuery();
+  const { data, isLoading } = trpc.catalog.product.useQuery({ id }, { enabled: Number.isInteger(id) && id > 0 });
+  const similarInput = useMemo(() => ({ categoryId: data?.product.categoryId || undefined }), [data?.product.categoryId]);
+  const { data: similarProducts = [] } = trpc.catalog.products.useQuery(similarInput, { enabled: Boolean(data?.product.id) });
+  const number = settings?.whatsappNumber || "774194594";
+  const [activeImage, setActiveImage] = useState(0);
+  useEffect(() => setActiveImage(0), [data?.product.id]);
+  if (isLoading) return <div className="store-shell detail-page"><div className="container-store">جارٍ تحميل تفاصيل المنتج…</div></div>;
+  if (!data) return <div className="store-shell detail-page"><div className="container-store"><a className="back-link" href="/"><ArrowRight size={18} /> العودة إلى المتجر</a><div className="empty-catalog"><strong>المنتج غير متاح حالياً</strong><span>قد يكون مخفياً أو تم نقله من التشكيلة.</span></div></div><WhatsAppButton number={number} /></div>;
+  const { product, categoryName, images } = data;
+  const gallery = resolveProductGallery(images, product);
+  const selectedImage = gallery[activeImage] ?? gallery[0];
+  const selectedImageUrl = selectedImage ? new URL(selectedImage.imageUrl, window.location.origin).toString() : undefined;
+  const productUrl = typeof window === "undefined" ? undefined : window.location.href;
+  const unavailable = !product.isAvailable || product.badge === "soldout";
+  const discountPercent = getDiscountPercent(product);
+  const discountLabel = getDiscountLabel(product);
+  const relatedProducts = similarProducts.filter(item => item.product.id !== product.id && (product.categoryId ? true : item.categoryName === categoryName)).slice(0, 4);
+  return <div className="store-shell detail-page">
+    <div className="container-store">
+      <div className="detail-topbar"><a className="back-link" href="/"><ArrowRight size={18} /> العودة إلى المتجر</a><SoundToggle /></div>
+      <article className="detail-card">
+        <div className="detail-gallery"><div className={`detail-image${selectedImage ? " detail-image--zoomable" : ""}`}>{selectedImage ? <img src={selectedImage.imageUrl} alt={`${product.name} — صورة ${activeImage + 1} من ${gallery.length}`} /> : <span className="product-placeholder"><Sparkles size={34} /><span>راجح شال</span></span>}{gallery.length > 1 && <span className="detail-image__counter">الصورة {activeImage + 1} من {gallery.length}</span>}</div>{gallery.length > 1 && <div className="detail-thumbnails" aria-label="صور المنتج">{gallery.map((image, index) => <button type="button" key={image.id || image.imageUrl} aria-label={`عرض صورة ${index + 1}`} aria-pressed={activeImage === index} data-active={activeImage === index} onClick={() => { setActiveImage(index); playInteractionSound("soft"); }}><img src={image.imageUrl} alt="" /></button>)}</div>}</div>
+        <div className="detail-copy"><span className="eyebrow">{categoryName || "تشكيلة راجح شال"}</span><h1>{product.name}</h1><p>{product.description || "تفاصيل أنيقة مختارة بعناية لترافق إطلالتك."}</p><div className={`detail-price${discountPercent ? " detail-price--discount" : ""}`}>{discountPercent && discountLabel && <span className="detail-discount-badge"><Percent size={13} /> {discountLabel}</span>}<div className="detail-price__current">{product.price.toLocaleString("ar-YE")} <small>ريال يمني</small></div>{discountPercent && product.compareAtPrice && <del className="detail-price__previous">السعر السابق: {product.compareAtPrice.toLocaleString("ar-YE")} ريال</del>}</div>{unavailable ? <div className="detail-notice"><CircleAlert size={19} /> هذا المنتج نفد حالياً، تواصل معنا لاقتراح بديل مناسب.</div> : <div className="detail-notice"><Sparkles size={19} /> المنتج ظاهر كمتوفر، وسنؤكد لك التوفر النهائي عبر واتساب.</div>}<p className="order-image-note">سيُرسل رابط الصورة المعروضة الآن مع طلبك عبر واتساب.</p><SmartOrderPanel number={number} name={product.name} price={product.price} originalPrice={product.compareAtPrice} discountLabel={discountLabel ?? undefined} productUrl={productUrl} selectedImage={selectedImage ? { url: selectedImageUrl || selectedImage.imageUrl, position: activeImage + 1, total: gallery.length } : undefined} disabled={unavailable} /></div>
+      </article>
+      {relatedProducts.length > 0 && <section className="similar-products"><div className="section-heading"><div><span className="eyebrow">قد يعجبك أيضاً</span><h2>منتجات مشابهة</h2></div><p>تشكيلة قريبة من اختيارك الحالي، لتجد القطعة الأنسب بسهولة.</p></div><div className="products-grid">{relatedProducts.map((item, index) => <ProductCard key={item.product.id} item={item} revealDelay={index * 55} />)}</div></section>}
+    </div>
+    <WhatsAppButton number={number} />
+  </div>;
+}

@@ -1,0 +1,148 @@
+import { CSSProperties, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, MapPin, Menu, MessageCircle, Phone, Search, Sparkles } from "lucide-react";
+import { Link } from "wouter";
+import ProductCard from "@/components/ProductCard";
+import CategoryCard from "@/components/CategoryCard";
+import Reveal from "@/components/Reveal";
+import WhatsAppButton from "@/components/WhatsAppButton";
+import PromotionStrip from "@/components/PromotionStrip";
+import SoundToggle from "@/components/SoundToggle";
+import DiscountRail from "@/components/DiscountRail";
+import { trpc } from "@/lib/trpc";
+import { whatsappLink } from "@/lib/whatsapp";
+import { getCategoryImageUrl, getCategoryProductCounts, sortCategoriesForCards } from "@/lib/categoryPresentation";
+
+const fallback = {
+  storeName: "راجح شال للشيلان والأكوات",
+  heroLabel: "أناقة أصيلة من قلب صنعاء القديمة",
+  heroTitle: "الشيلان والأكوات… بهوية يمنية تليق بك",
+  heroDescription: "اختر ما يناسبك من تشكيلتنا وأرسل طلبك في لحظات عبر واتساب.",
+  announcement: "أهلاً بك في متجر راجح شال — اكتشف أحدث التشكيلات",
+  logoUrl: "/manus-storage/logo_45700b01.png",
+  primaryColor: "#5D3022",
+  secondaryColor: "#1F1512",
+  accentColor: "#C87842",
+  whatsappNumber: "774194594",
+  phoneNumber: "774194594",
+  address: "صنعاء القديمة، سوق البرعي",
+  mapUrl: "https://www.google.com/maps/search/?api=1&query=%D8%B5%D9%86%D8%B9%D8%A7%D8%A1+%D8%A7%D9%84%D9%82%D8%AF%D9%8A%D9%85%D8%A9+%D8%B3%D9%88%D9%82+%D8%A7%D9%84%D8%A8%D8%B1%D8%B9%D9%8A",
+  aboutText: "راجح شال للشيلان والأكوات، من قلب صنعاء القديمة إلى أناقتك اليومية.",
+};
+
+export default function Home() {
+  const utils = trpc.useUtils();
+  const { data: storedSettings } = trpc.catalog.settings.useQuery();
+  const { data: categories = [] } = trpc.catalog.categories.useQuery();
+  const allProductsInput = useMemo(() => ({}), []);
+  const { data: allProducts = [] } = trpc.catalog.products.useQuery(allProductsInput);
+  const { data: contentBlocks = [] } = trpc.catalog.contentBlocks.useQuery();
+  const [selectedCategory, setSelectedCategory] = useState<number | "all">("all");
+  const [search, setSearch] = useState("");
+  const productInput = useMemo(() => ({
+    categoryId: selectedCategory === "all" ? undefined : selectedCategory,
+    query: search.trim() || undefined,
+  }), [selectedCategory, search]);
+  const { data: products = [], isLoading } = trpc.catalog.products.useQuery(productInput);
+  const categoryCards = useMemo(() => sortCategoriesForCards(categories), [categories]);
+  const categoryCounts = useMemo(() => getCategoryProductCounts(allProducts), [allProducts]);
+  const selectCategory = (categoryId: number) => {
+    setSelectedCategory(categoryId);
+    window.setTimeout(() => document.getElementById("products")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+  };
+  useEffect(() => {
+    const refreshStorefront = (event: StorageEvent) => {
+      if (event.key !== "rajih-shal-store-updated") return;
+      void Promise.all([utils.catalog.settings.invalidate(), utils.catalog.categories.invalidate(), utils.catalog.products.invalidate(), utils.catalog.contentBlocks.invalidate(), utils.catalog.promotions.invalidate()]);
+    };
+    window.addEventListener("storage", refreshStorefront);
+    return () => window.removeEventListener("storage", refreshStorefront);
+  }, [utils]);
+  const settings = { ...fallback, ...storedSettings };
+  const pageStyle = {
+    "--brand": settings.primaryColor,
+    "--ink": settings.secondaryColor,
+    "--accent": settings.accentColor,
+  } as CSSProperties;
+  const marqueeItems = products.length ? products.slice(0, 6).map(item => item.product.name) : ["شيلان مختارة بعناية", "أكوات أنيقة", "هوية صنعاء القديمة", "طلب سهل عبر واتساب"];
+
+  return (
+    <div className="store-shell" style={pageStyle}>
+      <PromotionStrip />
+      <div className="announcement">{settings.announcement}</div>
+      <header className="store-nav">
+        <div className="container-store store-nav__inner">
+          <Link href="/" className="store-brand"><img src={settings.logoUrl || fallback.logoUrl} alt={settings.storeName} /><span>{settings.storeName}</span></Link>
+          <nav className="store-nav__links" aria-label="روابط المتجر">
+            <a href="#products">المنتجات</a><a href="#store-info">معلومات المتجر</a>
+            <SoundToggle /><Link href="/admin" className="admin-link"><Menu size={16} /> الإدارة</Link>
+          </nav>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero">
+          <div className="container-store hero-grid">
+            <div className="hero-copy">
+              <span className="hero-kicker"><Sparkles size={15} /> {settings.heroLabel}</span>
+              <h1>{settings.heroTitle}</h1>
+              <p>{settings.heroDescription}</p>
+              <div className="hero-actions">
+                <a className="button-brand" href="#products">تصفّح التشكيلة <ArrowLeft size={18} /></a>
+                <a className="button-quiet" target="_blank" rel="noreferrer" href={whatsappLink(settings.whatsappNumber, "السلام عليكم، أريد مشاهدة أحدث تشكيلات راجح شال.")}><MessageCircle size={18} /> تواصل معنا</a>
+              </div>
+            </div>
+            <div className="hero-art" aria-hidden="true">
+              <div className="heritage-window"><img className="hero-logo" src={settings.logoUrl || fallback.logoUrl} alt="" /></div>
+              <span className="ornament ornament--one" /><span className="ornament ornament--two" />
+            </div>
+          </div>
+        </section>
+
+        <div className="marquee" aria-label="عناوين المتجر"><div className="marquee__track">{[...marqueeItems, ...marqueeItems].map((name, index) => <span key={`${name}-${index}`}>{name}</span>)}</div></div>
+
+        {contentBlocks.length > 0 && <section className="section custom-content-section"><div className="container-store"><div className="section-heading"><div><span className="eyebrow">اختيارات المالك</span><h2>جديد المتجر وعروضه</h2></div><p>هذا القسم قابل للتغيير بالكامل من لوحة المالك، بما في ذلك الأزرار والصور والنصوص.</p></div><div className="content-blocks">{contentBlocks.map(block => <article className={`content-block content-block--${block.kind}`} key={block.id}>{block.imageUrl && <img src={block.imageUrl} alt={block.title} />}{block.kind !== "image" && <div className="content-block__body"><span className="eyebrow">{block.subtitle || (block.kind === "button" ? "رابط سريع" : "تحديث المتجر")}</span><h3>{block.title}</h3>{block.body && <p>{block.body}</p>}{block.buttonLabel && block.buttonUrl && <a className="button-brand" href={block.buttonUrl} target={block.buttonUrl.startsWith("http") ? "_blank" : undefined} rel={block.buttonUrl.startsWith("http") ? "noreferrer" : undefined}>{block.buttonLabel} <ArrowLeft size={17} /></a>}</div>}</article>)}</div></div></section>}
+
+        {categories.length > 0 && <section id="categories" className="section categories-section">
+          <div className="container-store">
+            <Reveal>
+              <div className="section-heading"><div><span className="eyebrow">تشكيلات راجح شال</span><h2>اختر القسم الذي يشبهك</h2></div><p>تصفح أقسامنا بصرياً، واختر التشكيلة التي تناسب ذوقك ثم اكتشف القطع المتاحة.</p></div>
+            </Reveal>
+            <div className="category-cards-grid">
+              {categoryCards.map((category, index) => <CategoryCard key={category.id} name={category.name} description={category.description} imageUrl={getCategoryImageUrl(category.imageUrl)} productCount={categoryCounts.get(category.id) ?? 0} isActive={selectedCategory === category.id} delay={(index % 3) * 70} onSelect={() => selectCategory(category.id)} />)}
+            </div>
+          </div>
+        </section>}
+
+        <section id="products" className="section">
+          <div className="container-store">
+            <Reveal>
+              <div className="section-heading"><div><span className="eyebrow">تسوق بسهولة</span><h2>اكتشف ما يليق بك</h2></div><p>اختر القسم أو ابحث باسم المنتج، ثم اضغط على المنتج لإرسال طلبك مباشرة عبر واتساب.</p></div>
+            </Reveal>
+            <div className="catalog-controls">
+              <div className="category-row"><button onClick={() => setSelectedCategory("all")} className={`category-pill ${selectedCategory === "all" ? "category-pill--active" : ""}`}>كل المنتجات</button>{categories.map(category => <button key={category.id} onClick={() => setSelectedCategory(category.id)} className={`category-pill ${selectedCategory === category.id ? "category-pill--active" : ""}`}>{category.name}</button>)}</div>
+              <label className="search-box"><Search size={18} /><input aria-label="البحث في المنتجات" value={search} onChange={event => setSearch(event.target.value)} placeholder="ابحث عن شال أو كوت..." /></label>
+            </div>
+            {!isLoading && <DiscountRail items={allProducts} />}
+            <div className="products-grid">
+              {isLoading ? <div className="empty-catalog"><strong>جارٍ تجهيز التشكيلة…</strong><span>لحظات فقط.</span></div> : products.length ? products.map((item, index) => <ProductCard key={item.product.id} item={item} revealDelay={(index % 4) * 55} />) : <div className="empty-catalog"><strong>لم تُضف منتجات في هذا القسم بعد</strong><span>سيتم عرض التشكيلة هنا فور إضافتها من لوحة الإدارة.</span></div>}
+            </div>
+          </div>
+        </section>
+
+        <section id="store-info" className="section">
+          <div className="container-store">
+            <Reveal>
+              <div className="section-heading" style={{ marginBottom: "1.6rem" }}><div><span className="eyebrow">من قلب صنعاء القديمة</span><h2>موقعنا وتواصلنا</h2></div><p>{settings.aboutText}</p></div>
+            </Reveal>
+            <div className="info-grid">
+            <div className="info-panel"><span className="eyebrow">من قلب صنعاء القديمة</span><h3>{settings.storeName}</h3><p>{settings.aboutText}</p><div className="contact-actions"><a href={`tel:${settings.phoneNumber.replace(/\s/g, "")}`}><Phone size={17} /> اتصال مباشر</a><a target="_blank" rel="noreferrer" href={whatsappLink(settings.whatsappNumber, "السلام عليكم، أريد الاستفسار عن موقع متجر راجح شال.")}><MessageCircle size={17} /> واتساب</a></div></div>
+            <a className="map-panel" target="_blank" rel="noreferrer" href={settings.mapUrl}><MapPin size={36} /><h3>زورونا في المتجر</h3><p>{settings.address}</p><span className="button-quiet" style={{ marginTop: "1.1rem", width: "fit-content" }}>فتح الخريطة <ArrowLeft size={17} /></span></a>
+          </div>
+          </div>
+        </section>
+      </main>
+      <footer className="footer"><div className="container-store"><span>© {new Date().getFullYear()} {settings.storeName}</span><span>{settings.address}</span></div></footer>
+      <WhatsAppButton number={settings.whatsappNumber} />
+    </div>
+  );
+}

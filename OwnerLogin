@@ -1,0 +1,41 @@
+import { FormEvent, useState } from "react";
+import { ArrowLeft, KeyRound, LockKeyhole, Store } from "lucide-react";
+import { useLocation } from "wouter";
+import { toast } from "sonner";
+import { trpc } from "@/lib/trpc";
+
+export default function OwnerLogin() {
+  const [, navigate] = useLocation();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const utils = trpc.useUtils();
+  const login = trpc.owner.login.useMutation({
+    onSuccess: async () => {
+      await utils.owner.session.invalidate();
+      toast.success("تم فتح لوحة المالك بنجاح");
+      navigate("/admin");
+    },
+    onError: error => toast.error(error.message || "تعذر تسجيل الدخول"),
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    login.mutate({ username, password });
+  };
+
+  return (
+    <main className="owner-login-page">
+      <section className="owner-login-card">
+        <div className="owner-login-mark"><Store size={28} /></div>
+        <span className="eyebrow">مساحة خاصة وآمنة</span>
+        <h1>دخول مالك المتجر</h1>
+        <p>أدخل بياناتك للوصول إلى جميع إعدادات متجر راجح شال وإدارة محتواه بالكامل.</p>
+        <form onSubmit={submit} className="form-grid">
+          <label className="field"><span><KeyRound size={15} /> اسم المستخدم</span><input autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} required /></label>
+          <label className="field"><span><LockKeyhole size={15} /> كلمة المرور</span><input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
+          <button className="button-admin owner-login-submit" disabled={login.isPending}>{login.isPending ? "جارٍ التحقق…" : "دخول لوحة المالك"}<ArrowLeft size={17} /></button>
+        </form>
+        <a href="/" className="owner-login-back">العودة إلى واجهة المتجر</a>
+      </section>
+    </main>
+  );
+}

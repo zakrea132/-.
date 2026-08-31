@@ -1,0 +1,55 @@
+import { ArrowLeft, Layers3 } from "lucide-react";
+import Reveal from "@/components/Reveal";
+
+type CategoryCardProps = {
+  name: string;
+  description?: string | null;
+  imageUrl?: string | null;
+  productCount: number;
+  isActive: boolean;
+  delay?: number;
+  onSelect: () => void;
+};
+
+export default function CategoryCard({
+  name,
+  description,
+  imageUrl,
+  productCount,
+  isActive,
+  delay = 0,
+  onSelect,
+}: CategoryCardProps) {
+  return (
+    <Reveal className="category-card-reveal" delay={delay}>
+      <button
+        type="button"
+        className={`category-card ${isActive ? "category-card--active" : ""}`}
+        onClick={onSelect}
+        aria-pressed={isActive}
+        aria-label={`تصفح قسم ${name}`}
+      >
+        <span className="category-card__media" aria-hidden="true">
+          {imageUrl ? (
+            <img src={imageUrl} alt="" loading="lazy" />
+          ) : (
+            <span className="category-card__placeholder">
+              <Layers3 size={42} strokeWidth={1.25} />
+              <span>تشكيلة راجح شال</span>
+            </span>
+          )}
+        </span>
+        <span className="category-card__veil" aria-hidden="true" />
+        <span className="category-card__content">
+          <span className="category-card__eyebrow">تشكيلة مختارة</span>
+          <strong>{name}</strong>
+          <span className="category-card__description">{description || "أناقة يمنية أصيلة بتفاصيل تليق بك."}</span>
+          <span className="category-card__meta">
+            <span>{productCount} {productCount === 1 ? "منتج" : "منتجات"}</span>
+            <span className="category-card__action">اكتشف القسم <ArrowLeft size={16} /></span>
+          </span>
+        </span>
+      </button>
+    </Reveal>
+  );
+}
